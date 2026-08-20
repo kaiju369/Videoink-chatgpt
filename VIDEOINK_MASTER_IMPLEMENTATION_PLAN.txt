@@ -1,0 +1,525 @@
+VIDEOINK — MASTER IMPLEMENTATION PLAN
+=====================================
+Repository: kaiju369/Videoink-chatgpt
+Canonical branch: main
+Purpose: This file is the single master implementation plan for the Videoink project. It is intentionally kept on MAIN, not on a feature branch. All future implementation work should be measured against this document, and the plan should be updated when the scope changes.
+
+IMPORTANT WORKING RULES
+------------------------
+1. MAIN is the canonical project state.
+2. Feature branches may be used for implementation/testing, but completed work must ultimately be integrated into MAIN.
+3. Do not treat temporary branch ZIPs or local patches as the source of truth.
+4. Implement one major unit at a time, test it, inspect the result, then continue.
+5. Do not claim a feature is complete merely because the code compiles. Verify behavior and edge cases.
+6. Preserve existing functionality while adding new behavior.
+7. Never fake capabilities that the browser/platform cannot technically provide.
+8. When a browser/security restriction prevents a direct implementation, provide an explicit fallback and expose the limitation clearly to the user.
+9. Final completion requires a rigorous audit, build/test verification, and review of the entire application—not only the newest feature.
+
+PROJECT VISION
+--------------
+Videoink is a video-study/annotation workspace. The core workflow is:
+
+LOAD VIDEO -> PLAY/PAUSE -> FREEZE FRAME -> ANNOTATE -> SAVE FRAME/PAGE -> ADD NOTES -> RETURN TO EXACT VIDEO MOMENT -> REVIEW/ORGANIZE/EXPORT
+
+The application should feel like a serious digital lecture notebook rather than a simple screenshot-and-drawing utility.
+
+============================================================
+PHASE 1 — CORE EDITOR / TOOL RELIABILITY
+============================================================
+STATUS: IMPLEMENTED / CONTINUING AUDIT
+
+1. Tool state correctness
+   - Persist the selected pen profile on every stroke.
+   - Ensure the renderer resolves the persisted profile after reload.
+   - Ensure selecting/making a shape automatically switches to Move.
+   - Ensure selected objects can immediately be moved.
+   - Ensure tool cycling and tool reset remain reliable.
+
+2. Shape workflow
+   - Create shape.
+   - Automatically select Move after creation/selection.
+   - Move, resize, and select without manually switching tools.
+   - Preserve shape properties after save/reload.
+   - Verify rectangle, ellipse, line, arrow, polygon and other supported shapes.
+
+3. Rectangle/tool dock visibility
+   - Allow the floating rectangle/tool set to be hidden.
+   - Hiding it must not disable the underlying tools.
+   - State should persist where appropriate.
+   - Reopen/show control must remain discoverable.
+
+============================================================
+PHASE 2 — PROFESSIONAL PEN / INK ENGINE
+============================================================
+STATUS: FOUNDATION + INITIAL TUNING IMPLEMENTED; VISUAL QA REMAINS
+
+Supported profiles:
+- Ballpoint
+- Pencil
+- Marker
+- Fountain
+- Brush
+- Highlighter
+- Technical
+
+Requirements:
+1. Every stroke stores its selected profile.
+2. Profile-specific opacity.
+3. Profile-specific thinning/width behavior.
+4. Profile-specific smoothing.
+5. Streamline support.
+6. Pressure curve/exponent support.
+7. Velocity response support.
+8. Start taper and end taper support.
+9. Mouse and stylus behavior should be sensible.
+10. Invalid pressure values must be clamped/safely handled.
+11. Pressure dead-zone should prevent pointer noise.
+12. Width scaling must be bounded.
+13. Preview and committed stroke rendering must use consistent options.
+14. Stroke behavior must remain stable after persistence/reload.
+15. Continue visual tuning based on actual rendered behavior rather than parameter names alone.
+
+Pen-quality target:
+- Ballpoint: controlled everyday writing.
+- Pencil: lighter, pressure-sensitive, subtle texture/grain.
+- Marker: broad, consistent, smooth.
+- Fountain: expressive pressure response and tapered ends.
+- Brush: strongest pressure/velocity response and pronounced taper.
+- Highlighter: broad, translucent, stable.
+- Technical: precise, consistent width.
+
+FINAL PEN QA MUST INCLUDE:
+- Slow strokes.
+- Fast strokes.
+- Short strokes.
+- Long strokes.
+- Sharp turns.
+- Circles.
+- Writing-sized strokes.
+- Very light pressure.
+- Maximum pressure.
+- Mouse input.
+- Stylus input where available.
+- Undo/redo.
+- Save/reload.
+
+============================================================
+PHASE 3 — CLEAN VIDEO FRAME CAPTURE
+============================================================
+STATUS: DIRECT HTML5 PATH + ROUTING IMPLEMENTED; NEEDS FULL QA
+
+Goal:
+When saving one frame, the saved image must contain ONLY the video frame—not the browser window, desktop, browser controls, Videoink UI, annotation UI, or surrounding screen.
+
+Preferred capture hierarchy:
+1. Direct decoded HTML5 video frame.
+2. Screen capture only when direct extraction is unavailable.
+3. YouTube/reference thumbnail where appropriate and explicitly labeled reference-only.
+4. Unavailable when no valid capture method exists.
+
+Direct HTML5 capture requirements:
+- Use the actual HTMLVideoElement.
+- Wait for the decoded frame before drawing.
+- Prefer requestVideoFrameCallback when supported.
+- Fall back safely for older browsers.
+- Never hang indefinitely on paused media.
+- Draw only the video element into an isolated canvas.
+- Preserve video resolution/aspect ratio.
+- Do not bake annotations into the clean frame.
+
+Cross-origin/CORS requirements:
+- Never pretend cross-origin YouTube iframe pixels are directly readable when browser security prevents it.
+- Distinguish actual frame capture from reference-thumbnail capture.
+- Detect capture capability before selecting a method.
+- Communicate limitations clearly.
+
+============================================================
+PHASE 4 — VIDEO SOURCE SUPPORT
+============================================================
+STATUS: PARTIALLY IMPLEMENTED / NEEDS BROAD TESTING
+
+Goal:
+Load videos from live links wherever technically possible.
+
+Source classes to support/evaluate:
+- Native HTML5 video URLs.
+- Direct MP4/WebM/etc. URLs.
+- YouTube links/IDs.
+- Other supported embedded providers.
+- Local video files where supported.
+- Live/streaming sources where browser playback permits.
+
+For each source, determine:
+- Can it play?
+- Can it seek?
+- Can the app obtain currentTime?
+- Can it capture decoded pixels?
+- Is CORS blocking canvas extraction?
+- Is only an iframe/reference available?
+- What fallback should be used?
+
+Do not promise universal "any link" support if the browser/provider does not expose a usable playback surface.
+
+============================================================
+PHASE 5 — VIDEO <-> SAVED FRAME/PAGE LINKING
+============================================================
+STATUS: TIMESTAMP/SOURCE METADATA + SEEK-BACK IMPLEMENTED; NAVIGATION REMAINS
+
+Every saved video frame/page should preserve:
+- Video timestamp in seconds.
+- Stable source identity/key.
+- Video title when available.
+- Capture method.
+- Snapshot status.
+
+Opening a linked saved page should:
+1. Detect whether the same source is currently loaded.
+2. Seek to the saved timestamp when possible.
+3. Restore the frozen/current video position.
+4. Restore the saved annotation objects.
+5. Open the page in annotation mode.
+
+If the source is not currently loaded:
+- Do not silently seek the wrong video.
+- Offer/load the correct source when feasible.
+- Preserve the page and metadata.
+
+============================================================
+PHASE 6 — FRAME NAVIGATION / TIMELINE
+============================================================
+STATUS: NEXT IMPLEMENTATION
+
+Implement:
+1. Previous saved frame.
+2. Next saved frame.
+3. Timestamp-ordered frame navigation.
+4. Navigation that respects the current source/video.
+5. Jump-to-frame behavior.
+6. Timeline-like organization.
+7. Clear timestamp display.
+8. Keyboard navigation where sensible.
+9. Navigation must not destroy unsaved annotation work.
+10. Navigation must correctly handle duplicate/near-identical timestamps.
+11. Navigation must handle blank pages and non-video pages without crashing.
+
+============================================================
+PHASE 7 — NOTES / BLANK NOTE EXPERIENCE
+============================================================
+STATUS: REQUIRED FEATURE
+
+Blank notes/pages must be editable directly on the page.
+
+Requirements:
+- Create blank note.
+- Immediately edit its content in place.
+- No unnecessary modal detour.
+- Click/tap the blank note to enter editing.
+- Save automatically or through a clear commit action.
+- Preserve formatting where supported.
+- Allow annotations alongside text.
+- Keep blank notes distinct from captured-frame pages.
+- Maintain timestamps/source metadata when a note is intentionally linked to video.
+- Do not lose text when navigating between pages.
+- Verify persistence/reload.
+
+============================================================
+PHASE 8 — PAGE/LIBRARY SYSTEM
+============================================================
+STATUS: PARTIALLY IMPLEMENTED
+
+The page library should support:
+- Search.
+- Current-source filtering.
+- Annotation filtering.
+- Blank-page filtering.
+- Snapshot filtering.
+- Recent pages.
+- Timestamp sorting.
+- Creation sorting.
+- Modified sorting.
+- Manual ordering.
+- Grid/list/detail views.
+- Selection.
+- Duplicate.
+- Delete.
+- Reorder.
+- Export.
+
+Additional goals:
+- Strong visual distinction between captured frame, blank note, and custom page.
+- Timestamp visible when relevant.
+- Source/video title visible when relevant.
+- Fast opening.
+- No accidental data loss.
+
+============================================================
+PHASE 9 — ANNOTATION UX
+============================================================
+STATUS: CONTINUING
+
+Improve:
+- Pen selection.
+- Shape creation.
+- Move tool.
+- Selection handles.
+- Eraser.
+- Lasso.
+- Text.
+- Color controls.
+- Stroke width controls.
+- Opacity controls.
+- Undo/redo.
+- Zoom/pan.
+- Object layering.
+- Keyboard shortcuts.
+- Touch/stylus usability.
+
+Critical UX rule:
+After creating/selecting a shape, Move should become the effective next action so the user can immediately reposition it.
+
+============================================================
+PHASE 10 — EXPORT / SAVE SYSTEM
+============================================================
+STATUS: REQUIRED AUDIT
+
+Exports should distinguish:
+1. Clean video frame only.
+2. Video frame + annotations.
+3. Annotation/page only where appropriate.
+4. Full study/page export.
+
+Requirements:
+- Correct dimensions.
+- Correct aspect ratio.
+- Correct file format.
+- No accidental UI pixels.
+- No browser chrome.
+- No hidden controls.
+- Correct transparency behavior where applicable.
+- Stable filenames.
+- No silent quality degradation.
+
+============================================================
+PHASE 11 — PERFORMANCE / DATA INTEGRITY
+============================================================
+STATUS: FINAL AUDIT REQUIRED
+
+Audit for:
+- Large videos.
+- Long sessions.
+- Many pages.
+- Many annotations.
+- Many high-resolution frames.
+- Undo history growth.
+- Memory leaks.
+- Object URL leaks.
+- Canvas allocation leaks.
+- Event listener leaks.
+- Re-render storms.
+- Slow library search.
+- Slow page switching.
+- Local persistence size limits.
+- Recovery after refresh/crash.
+
+No feature is complete if it works only on a tiny demo.
+
+============================================================
+PHASE 12 — ACCESSIBILITY / INPUT
+============================================================
+STATUS: FINAL AUDIT REQUIRED
+
+Check:
+- Keyboard navigation.
+- Focus handling.
+- Visible focus states.
+- Tooltips/labels.
+- Screen-reader labels where appropriate.
+- Mouse input.
+- Touch input.
+- Stylus input.
+- Pointer cancellation.
+- Pointer capture.
+- Resize/orientation changes.
+- Mobile/tablet behavior.
+
+============================================================
+PHASE 13 — ERROR HANDLING
+============================================================
+STATUS: FINAL AUDIT REQUIRED
+
+Every external/source-dependent operation must fail gracefully:
+- Invalid video URL.
+- Unsupported provider.
+- Network failure.
+- CORS restriction.
+- Video unavailable.
+- Video removed/private.
+- Capture unavailable.
+- Browser capability missing.
+- Storage failure.
+- Export failure.
+- Corrupt/invalid saved data.
+
+Errors must be actionable and must not leave the editor in a broken state.
+
+============================================================
+PHASE 14 — FINAL RIGOROUS AUDIT
+============================================================
+STATUS: NOT STARTED
+
+The final audit is mandatory and must cover the ENTIRE SITE.
+
+A. Architecture
+- Inspect routing.
+- Inspect state management.
+- Inspect editor state.
+- Inspect video state.
+- Inspect persistence.
+- Inspect capture pipeline.
+- Inspect export pipeline.
+- Inspect library/page model.
+
+B. Functional audit
+- Every toolbar tool.
+- Every pen profile.
+- Every shape.
+- Text.
+- Eraser.
+- Lasso.
+- Move.
+- Undo/redo.
+- Page creation.
+- Blank notes.
+- Save frame.
+- Save page.
+- Reload.
+- Search.
+- Sort.
+- Filter.
+- Duplicate/delete/reorder.
+- Export.
+- Video loading.
+- Seeking.
+- Frame navigation.
+
+C. Browser/media audit
+- Native HTML5.
+- YouTube.
+- CORS.
+- requestVideoFrameCallback.
+- Paused frames.
+- Seeking races.
+- Slow networks.
+- Unsupported browsers.
+
+D. Data audit
+- Persistence schema.
+- Backward compatibility.
+- Missing optional fields.
+- Corrupt records.
+- Large records.
+- Migration behavior.
+
+E. Visual/UX audit
+- Desktop.
+- Tablet.
+- Mobile.
+- Dark/light appearance if supported.
+- Tool visibility.
+- Overlapping controls.
+- Selection clarity.
+- Frame/page previews.
+
+F. Security audit
+- Untrusted video URLs.
+- Unsafe HTML/content injection.
+- iframe/provider handling.
+- File handling.
+- Export filenames.
+- Local storage data boundaries.
+
+G. Performance audit
+- CPU.
+- memory.
+- canvas count.
+- event listeners.
+- animation loops.
+- large page libraries.
+- long annotation sessions.
+
+============================================================
+PHASE 15 — TESTING / RELEASE GATE
+============================================================
+STATUS: NOT STARTED
+
+Required before declaring the project complete:
+
+1. Focused unit/regression tests for every major implementation.
+2. Type checking.
+3. Production build.
+4. Lint/static analysis where configured.
+5. Browser/runtime testing.
+6. Manual end-to-end workflow.
+7. Regression testing against previously working features.
+8. Test the clean-frame guarantee.
+9. Test page/timestamp linking.
+10. Test reload/persistence.
+11. Test all seven pen profiles.
+12. Test source/capture fallbacks.
+13. Test failure cases.
+
+RELEASE GATE:
+A feature is not considered complete until its focused test passes AND the final application audit confirms it does not regress another part of the site.
+
+============================================================
+CURRENT IMPLEMENTATION CHECKPOINT
+============================================================
+Completed foundations:
+- Persisted pen profiles on strokes.
+- Pressure/width safety foundation.
+- Profile-specific ink settings.
+- Stroke feel metadata.
+- Initial seven-pen tuning.
+- Direct HTML5 decoded-frame capture path.
+- Capture capability routing.
+- Snapshot timestamp/source metadata.
+- Saved-page seek-back behavior.
+
+Immediate next implementation:
+- Frame navigation/timeline.
+
+After that:
+- In-place blank-note editing.
+- Page/library UX improvements.
+- Broader source support and capability handling.
+- Annotation UX refinement.
+- Export verification.
+- Performance/data/error/accessibility audit.
+- Final rigorous full-site audit.
+- Full test/build/release verification.
+
+============================================================
+DEFINITION OF DONE
+============================================================
+Videoink is DONE only when:
+
+1. A user can load a supported video.
+2. The video can be paused/frozen at a useful frame.
+3. A clean frame can be saved without browser/window/UI pixels whenever the platform permits direct extraction.
+4. The user can annotate that frame with reliable professional-feeling tools.
+5. Shapes can be created and immediately moved.
+6. All seven pen types behave distinctly and reliably.
+7. Blank notes can be edited directly in place.
+8. Saved frames remember their source and exact timestamp.
+9. Opening a saved frame returns to the correct video moment when possible.
+10. Previous/next frame navigation works.
+11. Pages can be searched, sorted, filtered, duplicated, reordered, deleted, and exported.
+12. Data survives reload without corruption.
+13. Unsupported media/capture cases are clearly handled.
+14. Performance remains acceptable for realistic study sessions.
+15. The complete site passes the final rigorous audit.
+16. Production build and relevant tests pass.
+17. MAIN contains the final integrated implementation and this master plan remains accurate.
+
+END OF MASTER PLAN
